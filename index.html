@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kuis Kelas SD</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏆</text></svg>">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      user-select: none;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    html.light body { background-color: #f1f5f9; color: #0f172a; }
+    html.light .bg-slate-950 { background-color: #f8fafc !important; }
+    html.light .bg-slate-900, html.light .bg-slate-900\/40 { background-color: #ffffff !important; }
+    html.light .bg-slate-800 { background-color: #e2e8f0 !important; }
+    html.light .hover\:bg-slate-800:hover, html.light .hover\:bg-slate-800\/90:hover, html.light .hover\:bg-slate-700:hover { background-color: #cbd5e1 !important; }
+    html.light .border-slate-800, html.light .border-slate-800\/80, html.light .border-slate-800\/60, html.light .border-slate-700, html.light .border-slate-700\/80 { border-color: #cbd5e1 !important; }
+    html.light .text-white { color: #0f172a !important; }
+    html.light .text-slate-200, html.light .text-slate-300 { color: #1e293b !important; }
+    html.light .text-slate-400, html.light .text-slate-500 { color: #475569 !important; }
+    html.light .text-amber-400, html.light .text-amber-300 { color: #b45309 !important; }
+    html.light .text-emerald-400, html.light .text-emerald-300 { color: #047857 !important; }
+    html.light .text-indigo-400, html.light .text-indigo-300 { color: #4338ca !important; }
+    html.light #btn-fetch-drive, html.light #options-grid span:first-child { color: #ffffff !important; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <button onclick="toggleTheme()" id="btn-theme-toggle" title="Ganti Tema Gelap / Terang"
+    class="fixed top-4 right-4 z-50 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300 shadow-sm transition flex items-center gap-1.5">
+    <span id="theme-icon">☀️</span>
+    <span id="theme-label" class="hidden sm:inline">Terang</span>
+  </button>
+
+  <!-- GARIS TIMER PALING ATAS (Hanya muncul saat kuis) -->
+  <div id="top-timer-track" class="hidden w-full h-2.5 bg-slate-800 fixed top-0 left-0 z-50">
+    <div id="timer-bar" class="h-full bg-emerald-400 transition-all duration-1000 ease-linear" style="width: 100%"></div>
+  </div>
+
+  <!-- SCREEN 1: SETUP GURU (BERSIH & RINGKAS) -->
+  <main id="screen-setup" class="flex-1 max-w-2xl w-full mx-auto px-5 py-10 flex flex-col justify-center">
+    <div class="mb-8 text-center">
+      <h1 class="text-3xl font-extrabold tracking-tight text-white">Kuis Cerdas Cermat SD</h1>
+      <p class="text-slate-400 text-sm mt-1">Tampilan bersih khusus proyektor kelas</p>
+    </div>
+
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
+      <!-- 1. Link Soal -->
+      <div>
+        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Link Google Sheets / Drive</label>
+        <div class="flex gap-2">
+          <input id="input-gdrive-url" type="text" placeholder="Tempel link Google Sheets di sini..."
+            class="flex-1 px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500 text-sm">
+          <button onclick="loadFromGoogleDrive()" id="btn-fetch-drive"
+            class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition whitespace-nowrap">
+            Ambil Soal
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 mt-3 text-xs text-slate-400">
+          <button onclick="loadDemoQuestions()" class="text-indigo-400 hover:text-indigo-300 font-semibold underline underline-offset-4">
+            Pakai Soal Contoh
+          </button>
+          <span>•</span>
+          <label class="hover:text-slate-200 cursor-pointer underline underline-offset-4">
+            Unggah CSV/JSON
+            <input type="file" id="input-local-file" accept=".csv,.json" class="hidden" onchange="handleLocalFileUpload(event)">
+          </label>
+          <span>•</span>
+          <a href="sample-soal.csv" download class="hover:text-slate-200 underline underline-offset-4">Unduh Template</a>
+        </div>
+
+        <div id="soal-status-box" class="hidden mt-3 px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-xs">
+          <span id="soal-status-title" class="font-bold text-emerald-400">0 Soal Siap</span>
+          <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+            <input type="checkbox" id="chk-shuffle" class="accent-indigo-500">
+            Acak soal
+          </label>
+        </div>
+      </div>
+
+      <!-- 2. Kelompok -->
+      <div class="pt-4 border-t border-slate-800">
+        <div class="flex items-center justify-between mb-2.5">
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-400">Kelompok Peserta</label>
+          <button onclick="addTeamInput()" id="btn-add-team" class="text-xs font-bold text-indigo-400 hover:text-indigo-300">
+            + Tambah Kelompok
+          </button>
+        </div>
+        <div id="teams-setup-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <!-- Diisi oleh JS -->
+        </div>
+      </div>
+
+      <!-- 3. Pengaturan Singkat -->
+      <div class="pt-4 border-t border-slate-800 grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-400 mb-1">Waktu per Soal</label>
+          <select id="select-duration" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm font-semibold focus:outline-none">
+            <option value="15">15 Detik</option>
+            <option value="20" selected>20 Detik</option>
+            <option value="30">30 Detik</option>
+            <option value="45">45 Detik</option>
+            <option value="60">60 Detik</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-400 mb-1">Poin Benar</label>
+          <select id="select-points" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm font-semibold focus:outline-none">
+            <option value="10">+10 Poin</option>
+            <option value="50">+50 Poin</option>
+            <option value="100" selected>+100 Poin</option>
+          </select>
+        </div>
+      </div>
+
+      <button onclick="goToModeSelect()" id="btn-start-quiz" disabled
+        class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:text-slate-600 text-slate-950 font-extrabold text-base transition cursor-pointer disabled:cursor-not-allowed">
+        Lanjut Pilih Permainan &rarr;
+      </button>
+    </div>
+  </main>
+
+  <!-- SCREEN 1.5: PILIHAN MODE PERMAINAN (GAME HUB) -->
+  <main id="screen-modes" class="hidden flex-1 max-w-4xl w-full mx-auto px-6 py-10 flex flex-col justify-center">
+    <div class="flex items-center justify-between mb-8 pr-20">
+      <div>
+        <p id="mode-subtitle" class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-1">0 Soal Siap • 3 Kelompok</p>
+        <h2 class="text-3xl md:text-4xl font-extrabold text-white">Pilih Mode Permainan</h2>
+      </div>
+      <button onclick="backToSetup()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-bold transition">
+        &larr; Pengaturan
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <button onclick="launchGameMode('classic')" class="text-left p-6 rounded-2xl bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-indigo-500 transition group cursor-pointer shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-3xl">🎯</span>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-300">Pilihan Ganda</span>
+        </div>
+        <h3 class="text-xl font-extrabold text-white group-hover:text-indigo-300 transition">Cerdas Cermat Klasik</h3>
+        <p class="text-sm text-slate-400 mt-1.5 leading-relaxed">Soal pilihan ganda A, B, C, D berurutan dengan timer dan bantuan 50:50.</p>
+      </button>
+
+      <button onclick="launchGameMode('mystery')" class="text-left p-6 rounded-2xl bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-amber-400 transition group cursor-pointer shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-3xl">📦</span>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-400/15 text-amber-300">Paling Seru</span>
+        </div>
+        <h3 class="text-xl font-extrabold text-white group-hover:text-amber-300 transition">Kotak Misteri</h3>
+        <p class="text-sm text-slate-400 mt-1.5 leading-relaxed">Tiap tim memilih nomor kotak rahasia: berisi soal biasa, Poin Ganda 2x, atau Bonus Poin!</p>
+      </button>
+
+      <button onclick="launchGameMode('truefalse')" class="text-left p-6 rounded-2xl bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-emerald-400 transition group cursor-pointer shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-3xl">⚡</span>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300">Ronde Kilat</span>
+        </div>
+        <h3 class="text-xl font-extrabold text-white group-hover:text-emerald-300 transition">Benar atau Salah</h3>
+        <p class="text-sm text-slate-400 mt-1.5 leading-relaxed">Pernyataan muncul cepat di layar. Tebak apakah pernyataan tersebut BENAR atau SALAH!</p>
+      </button>
+
+      <button onclick="launchGameMode('wheel')" class="text-left p-6 rounded-2xl bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-rose-400 transition group cursor-pointer shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-3xl">🎡</span>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300">Acak Giliran</span>
+        </div>
+        <h3 class="text-xl font-extrabold text-white group-hover:text-rose-300 transition">Undian Giliran Tim</h3>
+        <p class="text-sm text-slate-400 mt-1.5 leading-relaxed">Putar pengundi kelompok secara acak sebelum tiap soal dibuka agar giliran makin menegangkan.</p>
+      </button>
+    </div>
+  </main>
+
+  <!-- SCREEN 2A: PAPAN KOTAK MISTERI -->
+  <main id="screen-mystery-board" class="hidden flex-1 flex flex-col justify-between max-w-6xl w-full mx-auto px-6 pt-6 pb-5 gap-6">
+    <div class="flex items-center justify-between pr-24">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Mode Kotak Misteri</span>
+        <h2 class="text-2xl md:text-3xl font-extrabold text-white">Pilih Salah Satu Kotak!</h2>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="showPodium()" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-400 text-xs font-bold transition">
+          Selesai & Lihat Juara
+        </button>
+        <button onclick="goToModeSelect()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 text-xs font-bold transition">
+          Ganti Mode
+        </button>
+      </div>
+    </div>
+
+    <div id="mystery-grid" class="flex-1 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3.5 content-center"></div>
+
+    <div class="pt-3 border-t border-slate-800/80">
+      <div id="mystery-scoreboard-slot"></div>
+    </div>
+  </main>
+
+  <!-- SCREEN 2B: ARENA SOAL PROYEKTOR -->
+  <main id="screen-quiz" class="hidden flex-1 flex flex-col justify-between max-w-6xl w-full mx-auto px-6 pt-6 pb-5 gap-6">
+    <div class="flex items-center justify-between text-sm pr-24">
+      <div class="flex items-center gap-3">
+        <span id="quiz-badge-num" class="font-extrabold text-slate-400 tracking-wide">SOAL 1 / 10</span>
+        <span id="quiz-mode-pill" class="hidden px-2.5 py-0.5 rounded-md bg-amber-400/15 text-amber-300 text-xs font-extrabold">2X POIN</span>
+        <span id="timer-text" class="font-extrabold text-emerald-400 text-lg tabular-nums">20s</span>
+        <button onclick="togglePauseTimer()" id="btn-pause" class="text-slate-400 hover:text-white text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">
+          Jeda
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="useFiftyFifty()" id="btn-5050" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-bold transition">
+          50:50
+        </button>
+        <button onclick="toggleSound()" id="btn-sound" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-bold transition">
+          🔊
+        </button>
+        <button onclick="toggleFullscreen()" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-bold transition" title="Layar Penuh">
+          ⛶
+        </button>
+        <button onclick="goToModeSelect()" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-amber-300 text-xs font-bold transition" title="Ganti Mode Permainan">
+          Mode
+        </button>
+      </div>
+    </div>
+
+    <!-- Banner Giliran Tim -->
+    <div id="turn-banner" class="hidden mx-auto px-5 py-2 rounded-xl bg-slate-900 border border-slate-700 flex items-center gap-3">
+      <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Giliran Menjawab:</span>
+      <span id="turn-team-name" class="text-base font-extrabold text-amber-400">Kelompok 1</span>
+      <button onclick="spinNextTeam()" class="text-xs font-bold text-indigo-400 hover:text-indigo-300 underline underline-offset-4 ml-2">
+        Acak Ulang
+      </button>
+    </div>
+
+    <!-- Area Pertanyaan Lega -->
+    <div class="flex-1 flex flex-col items-center justify-center text-center px-4">
+      <div id="question-image-wrap" class="hidden mb-6">
+        <img id="question-image" src="" alt="Gambar Soal" class="max-h-52 rounded-xl border border-slate-800 object-contain">
+      </div>
+      <h2 id="question-text" class="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white leading-tight max-w-4xl">
+        Memuat pertanyaan...
+      </h2>
+      <p id="answer-feedback" class="hidden mt-5 text-lg md:text-xl font-bold px-5 py-2 rounded-xl"></p>
+    </div>
+
+    <!-- Pilihan Jawaban -->
+    <div id="options-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+
+    <!-- Kontrol Jawaban & Papan Skor Bawah -->
+    <div class="pt-3 border-t border-slate-800/80 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <span id="score-hint-text" class="text-xs font-bold text-slate-500 uppercase tracking-wider">Skor Kelompok (Klik + untuk beri poin)</span>
+        <div class="flex gap-2">
+          <button onclick="revealAnswer()" id="btn-reveal" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition">
+            Buka Jawaban (Spasi)
+          </button>
+          <button onclick="nextStepAfterQuestion()" id="btn-next" class="hidden px-5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition">
+            Soal Berikutnya &rarr;
+          </button>
+        </div>
+      </div>
+
+      <div id="quiz-scoreboard-slot"></div>
+    </div>
+  </main>
+
+  <!-- SCREEN 3: HASIL AKHIR / PODIUM SIMPEL -->
+  <main id="screen-podium" class="hidden flex-1 max-w-3xl w-full mx-auto px-6 py-12 flex flex-col items-center justify-center text-center">
+    <p class="text-xs font-bold uppercase tracking-widest text-amber-400 mb-2">Pertandingan Selesai</p>
+    <h2 class="text-4xl md:text-5xl font-extrabold text-white mb-10">Hasil Akhir Kuis</h2>
+
+    <div id="podium-container" class="w-full flex items-end justify-center gap-4 mb-8 min-h-[220px]"></div>
+    <div id="other-ranks" class="w-full max-w-md space-y-2 mb-8"></div>
+
+    <div class="flex flex-wrap justify-center gap-3">
+      <button onclick="goToModeSelect()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition">
+        Pilih Mode Lain
+      </button>
+      <button onclick="backToSetup()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-bold transition">
+        Pengaturan
+      </button>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
